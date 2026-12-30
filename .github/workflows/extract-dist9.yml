@@ -1,0 +1,45 @@
+name: extract-dist9
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract dist9 to root, keep CNAME
+        run: |
+          set -euo pipefail
+          test -f dist9.tgz
+          test -f CNAME
+          cp CNAME /tmp/CNAME.keep
+          cat /tmp/CNAME.keep
+          mkdir -p /tmp/dist9
+          tar -xzf dist9.tgz -C /tmp/dist9
+          find /tmp/dist9 -maxdepth 2 | head -n 100
+          SRC=""
+          for d in /tmp/dist9 /tmp/dist9/dist /tmp/dist9/dist9; do
+            if [ -f "$d/index.html" ]; then SRC="$d"; break; fi
+          done
+          if [ -z "$SRC" ]; then
+            IDX=$(find /tmp/dist9 -maxdepth 3 -name index.html | head -n 1)
+            test -n "$IDX"
+            SRC=$(dirname "$IDX")
+          fi
+          echo "SRC=$SRC"
+          find "$SRC" -name '*.html' | wc -l
+          ls -la "$SRC"
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+          cp -a "$SRC"/. ./
+          cp /tmp/CNAME.keep CNAME
+          rm -rf astro-preview dist9.tgz
+          test -f index.html
+          grep -qx 'ur-capital.com.cfd' CNAME
+          ls -la
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git commit -m '正式站換 Astro9分 dist，保留 CNAME，刪 astro-preview'
+          git push
